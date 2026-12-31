@@ -1,0 +1,46 @@
+{ // 3D hero: Broderick's photo, a turning barber pole, a credit card and rising blocks. The plain photo stays if 3D is unavailable.
+  const start = async () => {
+    const T = window.THREE, box = $("stage"), ph = $("ph"); if (!T) return;
+    try { await ph.decode(); } catch { return; }
+    if (!ph.complete || !ph.naturalWidth) return;
+    // Skip 3D if WebGL cannot read this image (e.g. file:// CORS block) so the photo never disappears.
+    try { const c = document.createElement("canvas"); c.width = c.height = 1; const g = c.getContext("2d"); g.drawImage(ph, 0, 0, 1, 1); g.getImageData(0, 0, 1, 1); } catch { return; }
+    let R; try { R = new T.WebGLRenderer({ alpha: true, antialias: true }); } catch { return; }
+    try { await Promise.all([document.fonts.load("900 60px Archivo"), document.fonts.load("600 40px Archivo")]); } catch {}
+    R.outputEncoding = T.sRGBEncoding; R.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+    const S = new T.Scene(), C = new T.PerspectiveCamera(30, 1, .1, 60), G = new T.Group(); S.add(G);
+    { const e = new T.Scene(), lamp = (c, x, y, z, w, h) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); e.add(m); }; e.background = new T.Color("#33445c"); lamp("#ffffff", -4, 4, 5, 5, 5); lamp("#ffffff", 6, 1, 3, 1.5, 7); lamp("#dfeaff", 0, 7, 0, 8, 8); lamp("#0d131c", 0, -6, 0, 12, 12); lamp("#6aa5fa", -6, 0, -2, 4, 8); lamp("#1a2638", 3, 0, 8, 3, 8); S.environment = new T.PMREMGenerator(R).fromScene(e, .02).texture; }
+    S.add(new T.HemisphereLight("#f4f8ff", "#22395e", .3)); const L = new T.DirectionalLight("#ffffff", .8); L.position.set(-4, 7, 7); L.castShadow = true; L.shadow.mapSize.set(1024, 1024); Object.assign(L.shadow.camera, { left: -5, right: 5, top: 5, bottom: -4 }); L.shadow.radius = 5; S.add(L);
+    const mat = (c, r = .35, m = 0) => new T.MeshStandardMaterial({ color: new T.Color(c).convertSRGBToLinear(), roughness: r, metalness: m });
+    const tex = (w, h, f) => { const c = document.createElement("canvas"); c.width = w; c.height = h; f(c.getContext("2d"), w, h); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8; return t; };
+    const rr = (w, h, r) => { const s = new T.Shape(), x = -w / 2, y = -h / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.absarc(x + w - r, y + r, r, -Math.PI / 2, 0); s.lineTo(x + w, y + h - r); s.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2); s.lineTo(x + r, y + h); s.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI); s.lineTo(x, y + r); s.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5); return s; };
+    const slab = (w, h, d, r, m) => { const b = Math.min(.05, d / 3), o = new T.Mesh(new T.ExtrudeGeometry(rr(w - 2 * b, h - 2 * b, r), { depth: d - 2 * b, bevelSize: b, bevelThickness: b, bevelSegments: 4, curveSegments: 18 }), m); o.geometry.translate(0, 0, b - d / 2); o.castShadow = o.receiveShadow = true; return o; };
+    const face = (w, h, r, t, lit) => { const g = new T.ShapeGeometry(rr(w, h, r), 18), p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i) / w + .5, p.getY(i) / h + .5); return new T.Mesh(g, lit ? new T.MeshStandardMaterial({ map: t, roughness: .3, metalness: .05 }) : new T.MeshBasicMaterial({ map: t })); };
+    // platform
+    const base = slab(7.3, 2.9, .5, .5, mat("#2c3542", .25, .35)); base.rotation.x = -Math.PI / 2; base.position.set(.1, -2.28, .35); G.add(base);
+    const base2 = slab(7.6, 3.2, .16, .6, mat("#4a8cf0", .24, .85)); base2.rotation.x = -Math.PI / 2; base2.position.set(.1, -2.61, .35); G.add(base2);
+    const np = new T.Mesh(new T.PlaneGeometry(4.6, .34), new T.MeshBasicMaterial({ transparent: true, map: tex(1380, 102, (x, W, H) => { x.fillStyle = "#dbe8fb"; x.font = "800 70px Archivo,Arial"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("Broderick Littlejohn", W / 2, H / 2 + 3); }) })); np.position.set(.1, -2.27, 1.815); G.add(np);
+    // photo
+    const pt = new T.Texture(ph); pt.encoding = T.sRGBEncoding; pt.anisotropy = 8; pt.needsUpdate = true; const P = new T.Group(), fr = slab(3.86, 4.74, .3, .22, mat("#c3cedc", .2, 1)), im = face(3.68, 3.68 * ph.naturalHeight / ph.naturalWidth, .14, pt); im.position.z = .156; P.add(fr, im); P.position.set(0, .34, -.35); P.rotation.y = -.06; G.add(P);
+    // barber pole
+    const st = tex(512, 512, (x, w, h) => { const c = ["#2166de", "#f6f9fd", "#56657a", "#f6f9fd"], n = h / 4; for (let i = -5; i < 9; i++) { x.fillStyle = c[((i % 4) + 4) % 4]; x.beginPath(); x.moveTo(0, i * n); x.lineTo(w, (i - 4) * n); x.lineTo(w, (i - 3) * n); x.lineTo(0, (i + 1) * n); x.fill(); } }); st.wrapS = st.wrapT = T.RepeatWrapping; st.repeat.set(1, 1.5);
+    const pole = new T.Group(), chrome = mat("#ccd5e1", .13, 1), cyl = (a, b, h, y, m) => { const o = new T.Mesh(new T.CylinderGeometry(a, b, h, 48), m); o.position.y = y; o.castShadow = o.receiveShadow = true; pole.add(o); return o; };
+    cyl(.36, .36, 2.5, 0, new T.MeshStandardMaterial({ map: st, roughness: .18 })); cyl(.46, .46, .16, 1.32, chrome); cyl(.4, .46, .12, 1.46, chrome); cyl(.46, .46, .16, -1.32, chrome); cyl(.46, .58, .26, -1.53, chrome); const ball = new T.Mesh(new T.SphereGeometry(.34, 40, 28), chrome); ball.position.y = 1.78; ball.castShadow = true; pole.add(ball); pole.position.set(-2.62, -.37, .8); G.add(pole);
+    // rising blocks
+    const blocks = [["Educate", .95, "#5a6879"], ["Empower", 1.4, "#f2f6fb"], ["Elevate", 1.85, "#2166de"]].map(([w, h, c], i) => { const g = new T.Group(), b = slab(.58, h, .58, .05, mat(c, .32)), t = face(.5, h - .08, .03, tex(128, Math.round(256 * h), (x, W, H) => { x.fillStyle = c; x.fillRect(0, 0, W, H); x.fillStyle = c === "#f2f6fb" ? "#12305f" : "#ffffff"; x.font = "800 54px Archivo,Arial"; x.textBaseline = "middle"; x.translate(W / 2, H - 14); x.rotate(-Math.PI / 2); x.fillText(w, 0, 2); }), true); t.position.z = .296; g.add(b, t); g.position.set(1.86 + i * .7, -2.03 + h / 2, 1.1 - i * .2); g.rotation.y = -.16; G.add(g); return g; });
+    // credit card
+    const ct = tex(1024, 640, (x, W, H) => { const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#2f78ea"); g.addColorStop(1, "#123a80"); x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalAlpha = .14; x.fillStyle = "#ffffff"; for (let i = 0; i < 4; i++) { x.beginPath(); x.moveTo(560 + i * 170, 0); x.lineTo(640 + i * 170, 0); x.lineTo(240 + i * 170, H); x.lineTo(160 + i * 170, H); x.fill(); } x.globalAlpha = 1; x.fillStyle = "#d5dde8"; x.beginPath(); x.rect(80, 220, 136, 104); x.fill(); x.strokeStyle = "#7a889b"; x.lineWidth = 5; x.strokeRect(80, 254, 136, 36); x.strokeRect(126, 220, 44, 104); x.fillStyle = "#ffffff"; x.font = "900 70px Archivo,Arial"; x.fillText("Littlejohn Legacy", 78, 140); x.font = "600 44px Archivo,Arial"; x.fillText("Credit Solution", 78, 560); });
+    const card = new T.Group(), cf = face(2.16, 1.34, .1, ct, true); cf.position.z = .042; card.add(slab(2.2, 1.38, .08, .1, mat("#c3cedc", .2, 1)), cf); card.position.set(2.5, 1.62, .6); card.rotation.set(-.12, -.38, .2); G.add(card);
+    G.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial) o.material.envMapIntensity = o.material.metalness > .5 ? 1.15 : .55; });
+
+    box.prepend(R.domElement); R.domElement.setAttribute("aria-hidden", "true");
+    let tx = 0, ty = 0, rx = 0, ry = 0, drag = null, spin = 0, on = true, raf = 0, t0 = performance.now();
+    const fit = () => { const w = box.clientWidth, h = box.clientHeight; if (!w || !h) return; R.setSize(w, h, false); C.aspect = w / h; const need = Math.max(8.15 / C.aspect, 5.7); C.position.set(0, .55, need / 2 / Math.tan(Math.PI / 12) + 1.4); C.lookAt(0, -.12, 0); C.updateProjectionMatrix(); draw(performance.now(), true); };
+    const draw = (n, once) => { const t = calm ? 0 : (n - t0) / 1000; rx += (ty * .12 - rx) * .07; ry += (tx * .3 + spin - ry) * .07; if (!drag) spin *= .97; G.rotation.set(rx + .02, ry - .1 + Math.sin(t * .5) * .07, 0); st.offset.y = -t * .16; card.position.y = 1.62 + Math.sin(t * 1.1) * .09; card.rotation.y = -.38 + Math.sin(t * .8) * .14; blocks.forEach((b, i) => b.rotation.y = -.16 + Math.sin(t * .7 + i) * .05); R.render(S, C); if (!once && on && !calm) raf = requestAnimationFrame(draw); };
+    $("home").addEventListener("pointermove", e => { if (e.pointerType === "touch") return; const r = box.getBoundingClientRect(); tx = Math.max(-1, Math.min(1, (e.clientX - r.left) / r.width * 2 - 1)); ty = Math.max(-1, Math.min(1, (e.clientY - r.top) / r.height * 2 - 1)); });
+    box.addEventListener("pointerdown", e => { drag = { x: e.clientX, s: spin }; }); addEventListener("pointermove", e => { if (drag) { spin = Math.max(-.9, Math.min(.9, drag.s + (e.clientX - drag.x) / 260)); if (calm) { ry = spin; draw(0, true); } } }); for (const x of ["pointerup", "pointercancel"]) addEventListener(x, () => drag = null);
+    const sizeRO = new ResizeObserver(fit); sizeRO.observe(box); fit(); box.classList.add("live");
+    const seeIO = new IntersectionObserver(([x]) => { on = x.isIntersecting; cancelAnimationFrame(raf); if (on && !calm) raf = requestAnimationFrame(draw); }); seeIO.observe(box);
+  };
+  start().catch(() => $("stage").classList.remove("live"));
+}
